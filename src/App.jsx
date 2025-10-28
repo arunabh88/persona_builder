@@ -1,0 +1,441 @@
+import { useState, useRef } from 'react'
+import './App.css'
+
+function App() {
+  const personaCardRef = useRef(null)
+  const [persona, setPersona] = useState({
+    firstName: '',
+    lastName: '',
+    age: '',
+    gender: '',
+    role: '',
+    goals: '',
+    frustrations: '',
+    imageUrl: '',
+    imageFile: null
+  })
+
+  const handleInputChange = (field, value) => {
+    setPersona(prev => ({
+      ...prev,
+      [field]: value
+    }))
+  }
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      const reader = new FileReader()
+      reader.onload = (e) => {
+        setPersona(prev => ({
+          ...prev,
+          imageFile: e.target.result,
+          imageUrl: '' // Clear URL when file is selected
+        }))
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const downloadPersonaImage = async () => {
+    if (!personaCardRef.current) return
+
+    try {
+      // Import html2canvas dynamically
+      const html2canvasModule = await import('html2canvas')
+      const html2canvas = html2canvasModule.default
+      
+      const canvas = await html2canvas(personaCardRef.current, {
+        backgroundColor: '#ffffff',
+        scale: 2, // Higher resolution
+        useCORS: true,
+        allowTaint: true
+      })
+
+      // Create download link
+      const link = document.createElement('a')
+      const fileName = `${persona.firstName || 'Persona'}_${persona.lastName || 'Card'}.png`
+      link.download = fileName
+      link.href = canvas.toDataURL('image/png')
+      
+      // Trigger download
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+    } catch (error) {
+      console.error('Error generating image:', error)
+      alert('Error generating image. Please try again.')
+    }
+  }
+
+  const savePersona = () => {
+    // Save persona data to localStorage
+    const personaData = {
+      ...persona,
+      savedAt: new Date().toISOString()
+    }
+    
+    const savedPersonas = JSON.parse(localStorage.getItem('savedPersonas') || '[]')
+    savedPersonas.push(personaData)
+    localStorage.setItem('savedPersonas', JSON.stringify(savedPersonas))
+    
+    alert('Persona saved successfully!')
+  }
+
+  const cancelPersona = () => {
+    if (window.confirm('Are you sure you want to cancel? All unsaved changes will be lost.')) {
+      setPersona({
+        firstName: '',
+        lastName: '',
+        age: '',
+        gender: '',
+        role: '',
+        goals: '',
+        frustrations: '',
+        imageUrl: '',
+        imageFile: null
+      })
+    }
+  }
+
+  const downloadPersonaPDF = async () => {
+    try {
+      // Import jsPDF dynamically
+      const jsPDFModule = await import('jspdf')
+      const { jsPDF } = jsPDFModule
+      
+      // Create new PDF document
+      const doc = new jsPDF('p', 'mm', 'a4')
+      
+      // Set up colors and fonts
+      const primaryColor = '#16325c'
+      const secondaryColor = '#3e3e3c'
+      const lightGray = '#706e6b'
+      
+      // Add title
+      doc.setFontSize(20)
+      doc.setTextColor(primaryColor)
+      doc.text('Persona Profile', 20, 30)
+      
+      // Add persona name
+      const fullName = `${persona.firstName} ${persona.lastName}`.trim() || 'Persona Name'
+      doc.setFontSize(16)
+      doc.setTextColor(secondaryColor)
+      doc.text(fullName, 20, 50)
+      
+      // Add basic info
+      let yPosition = 70
+      doc.setFontSize(12)
+      doc.setTextColor(primaryColor)
+      
+      if (persona.age) {
+        doc.text(`Age: ${persona.age}`, 20, yPosition)
+        yPosition += 10
+      }
+      
+      if (persona.gender) {
+        doc.text(`Gender: ${persona.gender}`, 20, yPosition)
+        yPosition += 10
+      }
+      
+      if (persona.role) {
+        doc.text(`Role: ${persona.role}`, 20, yPosition)
+        yPosition += 10
+      }
+      
+      yPosition += 10
+      
+      // Add goals section
+      if (persona.goals) {
+        doc.setFontSize(14)
+        doc.setTextColor(primaryColor)
+        doc.text('Goals', 20, yPosition)
+        yPosition += 10
+        
+        doc.setFontSize(10)
+        doc.setTextColor(secondaryColor)
+        const goalsLines = doc.splitTextToSize(persona.goals, 170)
+        doc.text(goalsLines, 20, yPosition)
+        yPosition += goalsLines.length * 5 + 10
+      }
+      
+      // Add frustrations section
+      if (persona.frustrations) {
+        doc.setFontSize(14)
+        doc.setTextColor(primaryColor)
+        doc.text('Frustrations', 20, yPosition)
+        yPosition += 10
+        
+        doc.setFontSize(10)
+        doc.setTextColor(secondaryColor)
+        const frustrationsLines = doc.splitTextToSize(persona.frustrations, 170)
+        doc.text(frustrationsLines, 20, yPosition)
+      }
+      
+      // Add footer
+      const pageHeight = doc.internal.pageSize.height
+      doc.setFontSize(8)
+      doc.setTextColor(lightGray)
+      doc.text('Generated by Persona Builder', 20, pageHeight - 20)
+      doc.text(new Date().toLocaleDateString(), 20, pageHeight - 15)
+      
+      // Save the PDF
+      const fileName = `${persona.firstName || 'Persona'}_${persona.lastName || 'Profile'}.pdf`
+      doc.save(fileName)
+      
+    } catch (error) {
+      console.error('Error generating PDF:', error)
+      alert('Error generating PDF. Please try again.')
+    }
+  }
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>Persona Builder</h1>
+        <p>Create beautiful user personas with live preview</p>
+      </header>
+      
+      <div className="main-content">
+        <div className="form-section">
+          <h2>Persona Details</h2>
+          <form className="persona-form">
+            <div className="form-group">
+              <label htmlFor="firstName">First Name</label>
+              <input
+                type="text"
+                id="firstName"
+                value={persona.firstName}
+                onChange={(e) => handleInputChange('firstName', e.target.value)}
+                placeholder="Enter first name"
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="lastName">Last Name</label>
+              <input
+                type="text"
+                id="lastName"
+                value={persona.lastName}
+                onChange={(e) => handleInputChange('lastName', e.target.value)}
+                placeholder="Enter last name"
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="age">Age</label>
+              <input
+                type="number"
+                id="age"
+                value={persona.age}
+                onChange={(e) => handleInputChange('age', e.target.value)}
+                placeholder="Enter age"
+                min="1"
+                max="100"
+              />
+            </div>
+
+            <div className="form-group">
+              <label>Gender</label>
+              <div className="radio-group">
+                <div className="radio-option">
+                  <input
+                    type="radio"
+                    id="male"
+                    name="gender"
+                    value="Male"
+                    checked={persona.gender === 'Male'}
+                    onChange={(e) => handleInputChange('gender', e.target.value)}
+                  />
+                  <label htmlFor="male">Male</label>
+                </div>
+                <div className="radio-option">
+                  <input
+                    type="radio"
+                    id="female"
+                    name="gender"
+                    value="Female"
+                    checked={persona.gender === 'Female'}
+                    onChange={(e) => handleInputChange('gender', e.target.value)}
+                  />
+                  <label htmlFor="female">Female</label>
+                </div>
+                <div className="radio-option">
+                  <input
+                    type="radio"
+                    id="non-binary"
+                    name="gender"
+                    value="Non-binary"
+                    checked={persona.gender === 'Non-binary'}
+                    onChange={(e) => handleInputChange('gender', e.target.value)}
+                  />
+                  <label htmlFor="non-binary">Non-binary</label>
+                </div>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="role">Role</label>
+              <input
+                type="text"
+                id="role"
+                value={persona.role}
+                onChange={(e) => handleInputChange('role', e.target.value)}
+                placeholder="e.g., Marketing Manager, Software Developer"
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="goals">Goals</label>
+              <textarea
+                id="goals"
+                value={persona.goals}
+                onChange={(e) => handleInputChange('goals', e.target.value)}
+                placeholder="What are their main goals and objectives?"
+                rows="3"
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="frustrations">Frustrations</label>
+              <textarea
+                id="frustrations"
+                value={persona.frustrations}
+                onChange={(e) => handleInputChange('frustrations', e.target.value)}
+                placeholder="What challenges and frustrations do they face?"
+                rows="3"
+              />
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="imageFile">Profile Picture</label>
+              <input
+                type="file"
+                id="imageFile"
+                accept="image/*"
+                onChange={handleFileChange}
+                className="file-input"
+              />
+              <div className="file-input-info">
+                <small>Upload an image file or use URL below</small>
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label htmlFor="imageUrl">Image URL (Alternative)</label>
+              <input
+                type="url"
+                id="imageUrl"
+                value={persona.imageUrl}
+                onChange={(e) => {
+                  handleInputChange('imageUrl', e.target.value)
+                  if (e.target.value) {
+                    setPersona(prev => ({ ...prev, imageFile: null })) // Clear file when URL is entered
+                  }
+                }}
+                placeholder="https://example.com/image.jpg"
+              />
+            </div>
+          </form>
+          
+          <div className="form-actions">
+            <button 
+              className="btn btn-secondary"
+              onClick={cancelPersona}
+            >
+              Cancel
+            </button>
+            <button 
+              className="btn btn-primary"
+              onClick={savePersona}
+              disabled={!persona.firstName && !persona.lastName}
+            >
+              Save Persona
+            </button>
+          </div>
+        </div>
+
+        <div className="preview-section">
+          <div className="preview-header">
+            <h2>Live Preview</h2>
+            <div className="download-buttons">
+              <button 
+                className="download-btn"
+                onClick={downloadPersonaImage}
+                disabled={!persona.firstName && !persona.lastName}
+              >
+                📸 Save Image
+              </button>
+              <button 
+                className="download-btn pdf-btn"
+                onClick={downloadPersonaPDF}
+                disabled={!persona.firstName && !persona.lastName}
+              >
+                📄 Export PDF
+              </button>
+            </div>
+          </div>
+          <div className="persona-card" ref={personaCardRef}>
+            <div className="persona-image">
+              {(persona.imageFile || persona.imageUrl) ? (
+                <img 
+                  src={persona.imageFile || persona.imageUrl} 
+                  alt={`${persona.firstName} ${persona.lastName}`.trim() || 'Persona'} 
+                  onError={(e) => {
+                    e.target.style.display = 'none'
+                    e.target.nextSibling.style.display = 'flex'
+                  }}
+                />
+              ) : null}
+              <div className="placeholder-image" style={{ display: (persona.imageFile || persona.imageUrl) ? 'none' : 'flex' }}>
+                <span>👤</span>
+              </div>
+            </div>
+            
+            <div className="persona-details">
+              <h3 className="persona-name">
+                {`${persona.firstName} ${persona.lastName}`.trim() || 'Persona Name'}
+              </h3>
+              
+              <div className="persona-info">
+                {persona.age && (
+                  <div className="info-item">
+                    <strong>Age:</strong> {persona.age}
+                  </div>
+                )}
+                
+                {persona.gender && (
+                  <div className="info-item">
+                    <strong>Gender:</strong> {persona.gender}
+                  </div>
+                )}
+                
+                {persona.role && (
+                  <div className="info-item">
+                    <strong>Role:</strong> {persona.role}
+                  </div>
+                )}
+              </div>
+
+              <div className="persona-section">
+                <h4>Goals</h4>
+                <div className="info-item">
+                  {persona.goals || <span className="placeholder-text">No goals specified</span>}
+                </div>
+              </div>
+
+              <div className="persona-section">
+                <h4>Frustrations</h4>
+                <div className="info-item">
+                  {persona.frustrations || <span className="placeholder-text">No frustrations specified</span>}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default App
